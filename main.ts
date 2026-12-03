@@ -1,0 +1,13 @@
+﻿import {mkdirSync,readdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+// Adapted from our Cipher Blade V2 line-feasibility graph. Deterministic operation cap.
+function solve(rows,cols){
+ const h=rows.length,w=cols.length; let work=0; const LIMIT=8000000;
+ function line(c,a){const n=a.length,m=c.length,S=m+1;work+=(n+1)*S;if(work>LIMIT)return null;const F=new Uint8Array((n+1)*S),B=F.slice(),z=new Int32Array(n+1),can0=new Uint8Array(n),can1=new Int32Array(n+1);for(let i=0;i<n;i++)z[i+1]=z[i]+(a[i]===0);const edges=(i,k,fn)=>{if(i<n&&a[i]!==1)fn(i+1,k,0,i+1);if(k<m){const e=i+c[k];if(e<=n&&z[e]===z[i]&&(e===n||a[e]!==1))fn(Math.min(n,e+1),k+1,1,e);}};F[0]=1;for(let i=0;i<n;i++)for(let k=0;k<=m;k++)if(F[i*S+k])edges(i,k,(j,l)=>F[j*S+l]=1);if(!F[n*S+m])return null;B[n*S+m]=1;for(let i=n-1;i>=0;i--)for(let k=0;k<=m;k++)edges(i,k,(j,l)=>{if(B[j*S+l]){B[i*S+k]=1;if(F[i*S+k]){if(l===k)can0[i]=1;else{can1[i]++;can1[i+c[k]]--;if(i+c[k]<n)can0[i+c[k]]=1;}}}});let v=0;return a.map((_,i)=>{v+=can1[i];return v&&can0[i]?-1:v?1:0;});}
+ function settle(g,dirty){const q=dirty.slice(),seen=new Uint8Array(h+w);for(const i of q)seen[i]=1;for(let t=0;t<q.length;t++){let i=q[t];seen[i]=0;let a=i<h?g[i]:g.map(r=>r[i-h]);let p=line(i<h?rows[i]:cols[i-h],a);if(!p)return false;for(let k=0;k<p.length;k++)if(p[k]!==a[k]){if(i<h)g[i][k]=p[k];else g[k][i-h]=p[k];let j=i<h?h+k:k;if(!seen[j]){seen[j]=1;q.push(j)}}}return true}
+ function search(g,dirty,depth=0){if(work>LIMIT||depth>512||!settle(g,dirty))return null;let best=Infinity,y=-1,x=-1;for(let i=0;i<h;i++){let n=0,k=-1;for(let j=0;j<w;j++)if(g[i][j]===-1){n++;if(k<0)k=j}if(n&&n<best){best=n;y=i;x=k}}for(let j=0;j<w;j++){let n=0,k=-1;for(let i=0;i<h;i++)if(g[i][j]===-1){n++;if(k<0)k=i}if(n&&n<best){best=n;y=k;x=j}}if(y<0)return g;for(const v of [1,0]){if(work>LIMIT)return null;let p=g.map(r=>r.slice());p[y][x]=v;let s=search(p,[y,h+x],depth+1);if(s)return s}return null}
+ return search(Array.from({length:h},()=>Array(w).fill(-1)),Array.from({length:h+w},(_,i)=>i));
+}
+const I=process.env.MAKEFUN_INPUT_DIR??'/input',O=process.env.MAKEFUN_OUTPUT_DIR??'/output';
+for(const id of readdirSync(I).sort()){const l=readFileSync(join(I,id,'puzzle.txt'),'utf8').trim().split(/\r?\n/);const [w,h]=l[0].split(/\s+/).map(Number);const clue=s=>s.trim()==='0'?[]:s.trim().split(/\s+/).map(Number);const g=solve(l.slice(1,1+h).map(clue),l.slice(1+h,1+h+w).map(clue));mkdirSync(join(O,id),{recursive:true});writeFileSync(join(O,id,'solution.txt'),(g??Array.from({length:h},()=>Array(w).fill(0))).map(r=>r.map(v=>v===1?'#':'.').join('')).join('\n')+'\n');}
+
